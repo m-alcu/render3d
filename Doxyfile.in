@@ -1,0 +1,21 @@
+# Doxygen configuration for render3d (processed by CMake via configure_file).
+PROJECT_NAME           = "render3d"
+PROJECT_NUMBER         = "@PROJECT_VERSION@"
+PROJECT_BRIEF          = "Software 3D rendering library"
+OUTPUT_DIRECTORY       = "@DOXYGEN_OUTPUT_DIR@"
+INPUT                  = "@DOXYGEN_INPUT_DIR@"
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.cpp
+EXTENSION_MAPPING      =
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = YES
+BUILTIN_STL_SUPPORT    = YES
+SOURCE_BROWSER         = YES
+WARN_IF_UNDOCUMENTED   = NO
+QUIET                  = YES
+HAVE_DOT               = NO
