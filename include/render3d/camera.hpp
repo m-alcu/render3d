@@ -32,15 +32,28 @@ public:
 
     Camera() = default;
 
+    static constexpr float kMaxOrbitElevation = 1.5533f; // ~89º
+
+    // Derives orbit radius/azimuth/elevation from the current position. If the
+    // camera sits on the target the previous orbit parameters are kept.
     void setOrbitFromCurrent() {
         slib::vec3 d = pos - orbitTarget;
-        orbitRadius = smath::distance(d);
+        const float radius = smath::distance(d);
+        if (radius < 1e-4f) {
+            return;
+        }
+        orbitRadius = radius;
         orbitAzimuth = std::atan2(d.x, d.z);
-        orbitElevation = std::asin(d.y / orbitRadius);
+        orbitElevation = clampf(std::asin(clampf(d.y / radius, -1.0f, 1.0f)),
+                                -kMaxOrbitElevation, kMaxOrbitElevation);
     }
 
+    // Places the camera on its orbit and aligns pitch/yaw with the look-at
+    // direction (roll is cleared, as the orbit view has no roll). Call it when
+    // entering orbit mode so the fps orientation and the orbit view agree.
     void applyOrbit() {
-        const float el = clampf(orbitElevation, -1.5533f, 1.5533f); // ~89º
+        orbitElevation = clampf(orbitElevation, -kMaxOrbitElevation, kMaxOrbitElevation);
+        const float el = orbitElevation;
         const float ca = std::cos(orbitAzimuth), sa = std::sin(orbitAzimuth);
         const float ce = std::cos(el), se = std::sin(el);
 
@@ -53,7 +66,8 @@ public:
         pos = orbitTarget + offset;
         forward = smath::normalize(orbitTarget - pos);
         yaw = std::atan2(forward.x, -forward.z);
-        pitch = std::asin(-forward.y);
+        pitch = std::asin(clampf(-forward.y, -1.0f, 1.0f));
+        roll = 0.0f;
     }
 
     slib::mat4 projectionMatrix(float aspectRatio) const {

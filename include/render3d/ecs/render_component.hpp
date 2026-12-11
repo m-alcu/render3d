@@ -14,7 +14,7 @@ enum class Shading {
 };
 
 // Labels for the enum (must match order of enum values)
-static const char* shadingNames[] = {
+inline const char* shadingNames[] = {
     "Wireframe",
     "Flat",
     "Gouraud",

@@ -210,7 +210,7 @@ namespace slib
 
     bool vec3::operator>(const vec3& rhs) const
     {
-        return !(*this < rhs);
+        return x > rhs.x && y > rhs.y && z > rhs.z;
     }
 
     bool vec3::operator<=(const vec3& rhs) const

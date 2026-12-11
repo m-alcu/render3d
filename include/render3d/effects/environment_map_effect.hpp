@@ -43,14 +43,14 @@ public:
       const auto &Ks = poly.material->Ks;
       slib::vec3 color{0.0f, 0.0f, 0.0f};
 
-      for (const auto &[entity_, lightComp] : scene.lights()) {
-        const Light &light = lightComp.light;
+      for (const auto &fl : scene.frameLights) {
+        const Light &light = *fl.light;
         slib::vec3 luxDirection = light.getDirection(worldPos);
         float diff = std::max(0.0f, smath::dot(N, luxDirection));
         if (diff == 0.0f) continue;
-        float shadow = lighting::sampleShadow(scene, entity_, worldPos, diff, light.position);
+        float shadow = lighting::sampleShadow(scene, fl, worldPos, diff);
         if (shadow == 0.0f) continue;
-        slib::vec3 halfwayVector = smath::normalize(luxDirection - scene.camera.forward);
+        slib::vec3 halfwayVector = smath::normalize(luxDirection + V);
         float spec = std::pow(std::max(0.0f, smath::dot(N, halfwayVector)), poly.material->Ns);
         float attenuation = light.getAttenuation(worldPos);
         slib::vec3 lightColor = light.color * (light.intensity * attenuation * shadow);

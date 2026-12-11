@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 
 #include <cstdint>
 #include <cmath>
@@ -25,6 +26,8 @@ class Twister : public Background {
         Texture tex;
         Texture tex2;
         float theta = 0.0f; // Angle for the twister effect
+        std::chrono::steady_clock::time_point lastDraw{};
+        bool hasLastDraw = false;
 
         void texLine(uint32_t* pixels, int pitch, int x1, int x2, int v, int l, const Texture& tex, int width);
         void rasterScan(uint32_t* pixels, int pitch, int v, float* x, const Texture& tex, int width);

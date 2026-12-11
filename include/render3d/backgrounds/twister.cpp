@@ -1,10 +1,11 @@
 #include <algorithm>
+#include <chrono>
 #include "twister.hpp"
 
 
 
 namespace render3d {
-void Twister::texLine(uint32_t* pixels, int pitch, int x1, int x2, int v, int l, const Texture& tex, int width) {
+void Twister::texLine(uint32_t* pixels, int /*pitch*/, int x1, int x2, int v, int l, const Texture& tex, int width) {
     int dx = std::abs(x2 - x1);
     if (dx == 0) return;
 
@@ -92,7 +93,15 @@ void Twister::draw(uint32_t *pixels, uint16_t height, uint16_t width) {
         
     }
 
-    theta += 0.035f;
+    // Advance with wall-clock time (0.035 rad per 60 Hz frame) so the animation
+    // speed does not depend on the frame rate.
+    const auto now = std::chrono::steady_clock::now();
+    if (hasLastDraw) {
+        const float dt = std::min(std::chrono::duration<float>(now - lastDraw).count(), 0.1f);
+        theta += 0.035f * 60.0f * dt;
+    }
+    lastDraw = now;
+    hasLastDraw = true;
 
     setNeedsUpdate(true);
 

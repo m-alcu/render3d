@@ -267,7 +267,7 @@ TEST(RegistryTest, LightStoreIteration) {
 
     Entity e1 = reg.createEntity();
     Entity e2 = reg.createEntity();
-    Entity e3 = reg.createEntity(); // non-light entity
+    [[maybe_unused]] Entity e3 = reg.createEntity(); // non-light entity
 
     reg.lights().add(e1, lc1);
     reg.lights().add(e2, lc2);
@@ -538,4 +538,113 @@ TEST(RenderComponentTest, RegistryIntegration) {
 
     EXPECT_TRUE(reg.renders().has(e));
     EXPECT_EQ(reg.renders().get(e)->shading, Shading::TexturedPhong);
+}
+
+// ============================================================================
+// Regression tests for renderer fixes
+// ============================================================================
+
+#include <render3d/camera.hpp>
+#include <render3d/clipping.hpp>
+#include <render3d/effects/vertex_types.hpp>
+#include <render3d/texture.hpp>
+
+TEST(ComponentStoreTest, AddReplacesExistingComponent) {
+    ComponentStore<int> store;
+    store.add(1, 10);
+    store.add(1, 20);
+    EXPECT_EQ(store.size(), 1u);
+    EXPECT_EQ(*store.get(1), 20);
+}
+
+TEST(LightTest, AttenuationExcludesIntensity) {
+    Light directional(LightType::Directional, {1, 1, 1}, 4.0f);
+    EXPECT_FLOAT_EQ(directional.getAttenuation({0, 0, 0}), 1.0f);
+
+    Light point(LightType::Point, {1, 1, 1}, 4.0f);
+    point.position = {0, 0, 0};
+    point.radius = 10.0f;
+    EXPECT_FLOAT_EQ(point.getAttenuation({0, 0, 0}), 1.0f);
+    EXPECT_FLOAT_EQ(point.getAttenuation({10, 0, 0}), 0.5f);
+}
+
+TEST(LightTest, DirectionIsTravelDirectionForAllTypes) {
+    // A light travelling straight down lights surfaces from above.
+    Light directional(LightType::Directional);
+    directional.direction = {0, -1, 0};
+    slib::vec3 toLight = directional.getDirection({0, 0, 0});
+    EXPECT_NEAR(toLight.y, 1.0f, 1e-6f);
+
+    Light spot(LightType::Spot);
+    spot.position = {0, 10, 0};
+    spot.direction = {0, -1, 0};
+    EXPECT_GT(spot.getAttenuation({0, 0, 0}), 0.0f);  // inside the cone below
+    EXPECT_FLOAT_EQ(spot.getAttenuation({0, 20, 0}), 0.0f); // behind the spot
+}
+
+TEST(CameraTest, SetOrbitFromCurrentAtTargetKeepsParameters) {
+    Camera cam;
+    cam.pos = {0, 0, 0};
+    cam.orbitTarget = {0, 0, 0};
+    cam.orbitRadius = 5.0f;
+    cam.setOrbitFromCurrent();
+    EXPECT_FLOAT_EQ(cam.orbitRadius, 5.0f);
+    EXPECT_FALSE(std::isnan(cam.orbitElevation));
+}
+
+TEST(CameraTest, ApplyOrbitClampsStoredElevationAndClearsRoll) {
+    Camera cam;
+    cam.orbitRadius = 10.0f;
+    cam.orbitElevation = 5.0f;
+    cam.roll = 0.3f;
+    cam.applyOrbit();
+    EXPECT_LE(cam.orbitElevation, Camera::kMaxOrbitElevation);
+    EXPECT_FLOAT_EQ(cam.roll, 0.0f);
+}
+
+TEST(TextureTest, NearestCoversTexelsUniformly) {
+    // 2x1 texture: left texel black, right texel white.
+    Texture tex{2, 1, {0, 0, 0, 255, 255, 255, 255, 255}};
+    float r, g, b;
+    tex.sampleNearest(0.49f, 0.0f, r, g, b);
+    EXPECT_FLOAT_EQ(r, 0.0f);
+    tex.sampleNearest(0.51f, 0.0f, r, g, b);
+    EXPECT_FLOAT_EQ(r, 255.0f);
+}
+
+TEST(TextureTest, BilinearStaysWithinTexelRangeAtEdges) {
+    Texture tex{2, 2, {0, 0, 0, 255, 255, 255, 255, 255,
+                       0, 0, 0, 255, 255, 255, 255, 255}};
+    tex.setFilter(TextureFilter::BILINEAR);
+    for (float u : {0.0f, 0.01f, 0.5f, 0.99f}) {
+        float r, g, b;
+        tex.sample(u, 0.5f, r, g, b);
+        EXPECT_GE(r, 0.0f);
+        EXPECT_LE(r, 255.0f);
+    }
+}
+
+TEST(ClippingTest, DepthOnlyPolygonClipsWithoutMaterial) {
+    using V = vertex::Shadow;
+    V a, b, c;
+    a.clip = {-2.0f, 0.0f, 0.0f, 1.0f}; // outside the left plane
+    b.clip = {0.5f, 0.0f, 0.0f, 1.0f};
+    c.clip = {0.5f, 0.5f, 0.0f, 1.0f};
+    Polygon<V> poly({a, b, c}, {0, 0, 1});
+    Polygon<V> clipped = ClipCullPolygon(poly);
+    EXPECT_EQ(clipped.material, nullptr);
+    EXPECT_EQ(clipped.points.size(), 4u);
+}
+
+TEST(TransformSystemTest, RotationIsFrameRateIndependent) {
+    ComponentStore<TransformComponent> a, b;
+    TransformComponent t;
+    t.autoRotate = true;
+    t.incYangle = 1.0f;
+    a.add(1, t);
+    b.add(1, t);
+    TransformSystem::updateAllRotations(a, 1.0f / 30.0f);
+    TransformSystem::updateAllRotations(b, 1.0f / 60.0f);
+    TransformSystem::updateAllRotations(b, 1.0f / 60.0f);
+    EXPECT_NEAR(a.get(1)->position.yAngle, b.get(1)->position.yAngle, 1e-4f);
 }

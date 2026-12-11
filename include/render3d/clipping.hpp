@@ -19,20 +19,19 @@ https://en.wikipedia.org/wiki/Sutherland%E2%80%93Hodgman_algorithm
 */
 
 
-template<typename Vertex>
-Polygon<Vertex> ClipCullPolygon(const Polygon<Vertex>& t) {
-    // Double-buffered clipping with per-plane all-inside skip
-    std::vector<Vertex> bufA;
-    std::vector<Vertex> bufB;
-    bool copied = false;
+template<typename Vertex> bool IsInside(const Vertex& v, ClipPlane plane);
+template<typename Vertex> void ClipAgainstPlane(const std::vector<Vertex>& poly, std::vector<Vertex>& output, ClipPlane plane);
 
+// Clips `points` in place against the view frustum. `scratch` is a reusable
+// work buffer (its contents are clobbered). Planes every vertex is inside of
+// are skipped. On return `points` is empty if the polygon is fully outside.
+template<typename Vertex>
+void ClipPolygonInPlace(std::vector<Vertex>& points, std::vector<Vertex>& scratch) {
     for (ClipPlane plane : {ClipPlane::Left, ClipPlane::Right, ClipPlane::Bottom,
         ClipPlane::Top, ClipPlane::Near, ClipPlane::Far}) {
 
-        // Check if all vertices are inside this plane
-        const std::vector<Vertex>& input = copied ? bufA : t.points;
         bool allInside = true;
-        for (const auto& v : input) {
+        for (const auto& v : points) {
             if (!IsInside(v, plane)) {
                 allInside = false;
                 break;
@@ -40,26 +39,19 @@ Polygon<Vertex> ClipCullPolygon(const Polygon<Vertex>& t) {
         }
         if (allInside) continue;
 
-        // Need to clip — lazy-copy on first plane that needs it
-        if (!copied) {
-            bufA = t.points;
-            bufB.reserve(bufA.size() + 6);
-            copied = true;
-        }
-
-        ClipAgainstPlane(bufA, bufB, plane);
-        if (bufB.empty()) {
-            return Polygon<Vertex>(std::move(bufB), t.rotatedFaceNormal, *t.material);
-        }
-        std::swap(bufA, bufB);
+        ClipAgainstPlane(points, scratch, plane);
+        std::swap(points, scratch);
+        if (points.empty()) return;
     }
+}
 
-    // No plane needed clipping — return original unchanged
-    if (!copied) {
-        return t;
-    }
-
-    return Polygon<Vertex>(std::move(bufA), t.rotatedFaceNormal, *t.material);
+// Convenience wrapper returning a clipped copy of the polygon.
+template<typename Vertex>
+Polygon<Vertex> ClipCullPolygon(const Polygon<Vertex>& t) {
+    Polygon<Vertex> result = t;
+    std::vector<Vertex> scratch;
+    ClipPolygonInPlace(result.points, scratch);
+    return result;
 }
 
 template<typename Vertex>
@@ -136,7 +128,7 @@ template<typename Vertex>
 float ComputeAlpha(const Vertex& a, const Vertex& b, ClipPlane plane) {
     const auto& pa = a.clip;
     const auto& pb = b.clip;
-    float num, denom;
+    float num = 0.0f, denom = 0.0f;
 
     switch (plane) {
     case ClipPlane::Left:

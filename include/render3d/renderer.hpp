@@ -57,19 +57,11 @@ public:
       renderLightMaps(scene);
     }
 
+    scene.collectFrameLights();
     scene.drawBackground();
 
     if (scene.showAxes) {
       RendererAxis::drawAxes(scene);
-    }
-
-    if (!scene.name.empty()) {
-      int textWidth = static_cast<int>(scene.name.size()) * RendererFonts::getGlyphWidth(scene.font);
-      int tx = scene.screen.width - textWidth - 10;
-      int ty = scene.screen.height - 18;
-      RendererFonts::drawText(scene.pixels.data(), scene.screen.width, scene.screen.height,
-                              scene.screen.width, tx, ty, scene.name.c_str(),
-                              0xFFFFFFFFu, 0xFF000000u, true, scene.font);
     }
 
     for (const auto& [entity, render] : scene.registry.renders()) {
@@ -85,6 +77,16 @@ public:
                                   ? rasterizers[idx].get()
                                   : rasterizers[static_cast<size_t>(Shading::Flat)].get();
       rasterizer->drawRenderable(*transform, *mesh, *material, render.shading, &scene);
+    }
+
+    // 2D overlays go last so geometry never covers them.
+    if (!scene.name.empty()) {
+      int textWidth = static_cast<int>(scene.name.size()) * RendererFonts::getGlyphWidth(scene.font);
+      int tx = scene.screen.width - textWidth - 10;
+      int ty = scene.screen.height - 18;
+      RendererFonts::drawText(scene.pixels.data(), scene.screen.width, scene.screen.height,
+                              scene.screen.width, tx, ty, scene.name.c_str(),
+                              0xFFFFFFFFu, 0xFF000000u, true, scene.font);
     }
 
     if (scene.showShadowMapOverlay) {

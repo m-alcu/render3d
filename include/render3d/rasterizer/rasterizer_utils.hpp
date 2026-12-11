@@ -15,4 +15,15 @@ inline std::vector<V> collectPolyVerts(const std::vector<V>& projectedPoints,
     return polyVerts;
 }
 
+// Same as above, but fills a reusable buffer (no allocation once it has grown).
+template<class V>
+inline void collectPolyVerts(const std::vector<V>& projectedPoints,
+                             const FaceData& faceDataEntry,
+                             std::vector<V>& out) {
+    out.clear();
+    for (int j : faceDataEntry.face.vertexIndices) {
+        out.push_back(projectedPoints[j]);
+    }
+}
+
 }  // namespace render3d

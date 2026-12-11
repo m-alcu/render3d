@@ -26,10 +26,18 @@ namespace TransformSystem {
         return {rotated.x, rotated.y, rotated.z};
     }
 
+    namespace detail {
+        // Keeps angles (degrees) in [0, 360) so they never lose float precision.
+        inline float wrapDegrees(float a) {
+            a = std::fmod(a, 360.0f);
+            return a < 0.0f ? a + 360.0f : a;
+        }
+    }
+
     inline void incAngles(TransformComponent& t, float xAngle, float yAngle, float zAngle) {
-        t.position.xAngle += xAngle;
-        t.position.yAngle += yAngle;
-        t.position.zAngle += zAngle;
+        t.position.xAngle = detail::wrapDegrees(t.position.xAngle + xAngle);
+        t.position.yAngle = detail::wrapDegrees(t.position.yAngle + yAngle);
+        t.position.zAngle = detail::wrapDegrees(t.position.zAngle + zAngle);
     }
 
     inline slib::vec3 getWorldCenter(const TransformComponent& t) {
@@ -95,11 +103,14 @@ namespace TransformSystem {
 
     // --- Batch system functions ---
 
-    // Apply per-entity auto-rotation increments
-    inline void updateAllRotations(ComponentStore<TransformComponent>& store) {
+    // Apply per-entity auto-rotation. incXangle/incYangle are degrees per
+    // 60 Hz frame; dt (seconds) makes the speed independent of the frame rate.
+    inline void updateAllRotations(ComponentStore<TransformComponent>& store,
+                                   float dt = 1.0f / 60.0f) {
+        const float frames = dt * 60.0f;
         for (auto& [entity, t] : store) {
             if (t.autoRotate) {
-                incAngles(t, t.incXangle, t.incYangle, 0.0f);
+                incAngles(t, t.incXangle * frames, t.incYangle * frames, 0.0f);
             }
         }
     }

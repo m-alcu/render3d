@@ -14,8 +14,9 @@ public:
   slib::vec3 color; // RGB intensity
   float intensity;  // Global strength multiplier
 
-  // Directional
-  slib::vec3 direction; // normalized vector (towards surface)
+  // Directional / Spot: the direction the light travels, i.e. from the light
+  // towards the lit surfaces. {0,-1,0} shines straight down.
+  slib::vec3 direction;
 
   // Point / Spot
   slib::vec3 position; // world-space location
@@ -37,7 +38,7 @@ public:
   slib::vec3 getDirection(const slib::vec3 &surfacePos) const {
     switch (type) {
     case LightType::Directional:
-      return smath::normalize(direction);
+      return smath::normalize(direction * -1.0f);
     case LightType::Point:
       return smath::normalize(position - surfacePos);
     case LightType::Spot:
@@ -46,14 +47,15 @@ public:
     return {0, 0, 0}; // fallback
   }
 
-  // Attenuation factor (distance falloff + spotlight cone)
+  // Attenuation factor in [0, 1] (distance falloff + spotlight cone).
+  // Does not include `intensity`: shaders multiply by it separately.
   float getAttenuation(const slib::vec3 &surfacePos) const {
     if (type == LightType::Directional) {
-      return intensity; // no attenuation
+      return 1.0f; // no attenuation
     }
 
     float dist2 = smath::dot(position - surfacePos, position - surfacePos);
-    float attenuation = intensity / (1.0f + dist2 / (radius * radius));
+    float attenuation = 1.0f / (1.0f + dist2 / (radius * radius));
 
     if (type == LightType::Spot) {
       slib::vec3 L = smath::normalize(surfacePos - position);

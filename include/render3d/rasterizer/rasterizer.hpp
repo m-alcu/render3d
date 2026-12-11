@@ -77,17 +77,39 @@ class Rasterizer : public IRasterizer {
         int32_t screenWidth = 0;
         int32_t screenHeight = 0;
         Effect effect;
-        Projection<vertex> projection;
+        Polygon<vertex> scratchPoly;
+        std::vector<vertex> clipScratch;
 
         void processVertices() {
             projectedPoints.resize(meshComponent->vertexData.size());
             const int n = static_cast<int>(meshComponent->vertexData.size());
 
+#ifdef _OPENMP
             #pragma omp parallel for if(n > 1000)
+#endif
             for (int i = 0; i < n; ++i) {
                 projectedPoints[i] = effect.vs(meshComponent->vertexData[i], *transformComponent, *scene);
-                scene->stats.addProcessedVertex();
             }
+            // Counted outside the (possibly parallel) loop to avoid a data race.
+            scene->stats.verticesProcessed += static_cast<uint32_t>(n);
+        }
+
+        // Material used for faces whose materialKey is missing from the
+        // MaterialComponent (magenta, so the problem is visible).
+        static Material& fallbackMaterial() {
+            static Material m = [] {
+                Material mat{};
+                mat.Ka = {255.0f, 0.0f, 255.0f};
+                mat.Kd = {255.0f, 0.0f, 255.0f};
+                return mat;
+            }();
+            return m;
+        }
+
+        Material& materialFor(const FaceData& face) {
+            auto& materials = materialComponent->materials;
+            auto it = materials.find(face.face.materialKey);
+            return it != materials.end() ? it->second : fallbackMaterial();
         }
 
         void drawFaces() {
@@ -112,25 +134,21 @@ class Rasterizer : public IRasterizer {
                     [](const FaceDepth& a, const FaceDepth& b) { return a.depth < b.depth; });
             }
 
-            //#pragma omp parallel for
-            //This will wait until we develop a tile-based rasterizer
+            // Single-threaded until there is a tile-based rasterizer.
+            // scratchPoly / clipScratch are reused so faces do not allocate.
             for (const auto& fd : visibleFaces) {
                 const auto& faceDataEntry = meshComponent->faceData[fd.faceIndex];
-                slib::vec3 normal = TransformSystem::rotateNormal(*transformComponent, faceDataEntry.faceNormal);
-
-                Polygon<vertex> poly(
-                    collectPolyVerts(projectedPoints, faceDataEntry),
-                    normal,
-                    materialComponent->materials.at(faceDataEntry.face.materialKey)
-                );
-                clipAndDraw(poly);
+                scratchPoly.rotatedFaceNormal = TransformSystem::rotateNormal(*transformComponent, faceDataEntry.faceNormal);
+                scratchPoly.material = &materialFor(faceDataEntry);
+                collectPolyVerts(projectedPoints, faceDataEntry, scratchPoly.points);
+                clipAndDraw(scratchPoly);
             }
         }
 
         inline void clipAndDraw(Polygon<vertex>& poly) {
-            auto clippedPoly = ClipCullPolygon(poly);
-            if (!clippedPoly.points.empty()) {
-                drawPolygon(clippedPoly);
+            ClipPolygonInPlace(poly.points, clipScratch);
+            if (!poly.points.empty()) {
+                drawPolygon(poly);
                 scene->stats.addDrawCall();
             }
         }

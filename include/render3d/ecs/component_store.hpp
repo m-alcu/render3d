@@ -9,7 +9,8 @@ class ComponentStore {
     std::unordered_map<Entity, T> data_;
 
 public:
-    void add(Entity e, T component) { data_.emplace(e, std::move(component)); }
+    // Adds the component, replacing any existing one for the entity.
+    void add(Entity e, T component) { data_.insert_or_assign(e, std::move(component)); }
 
     void remove(Entity e) { data_.erase(e); }
 

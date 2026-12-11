@@ -49,7 +49,8 @@ void Skybox::draw(uint32_t* pixels, uint16_t height, uint16_t width,
     //   world = ndcX * col0 + ndcY * col1 + ndcZ * col2
     // where col0 = (x.x, x.y, x.z), col1 = (y.x, y.y, y.z), col2 = (z.x, z.y, z.z)
 
-    float tanFov = std::tan(camera.viewAngle * RAD);
+    // Same vertical half-angle as Camera::projectionMatrix (viewAngle is the full FOV).
+    float tanFov = std::tan(camera.viewAngle * RAD * 0.5f);
     float invW = 1.0f / static_cast<float>(width);
     float invH = 1.0f / static_cast<float>(height);
 

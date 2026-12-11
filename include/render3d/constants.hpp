@@ -1,6 +1,6 @@
 #pragma once
 #include <cstdint>
-constexpr float PI = 3.14159f;
+constexpr float PI = 3.14159265f;
 constexpr float RAD = PI/180;
 constexpr const char* RES_PATH = "resources/";
 constexpr const char* SCENES_PATH = "resources/scenes";  

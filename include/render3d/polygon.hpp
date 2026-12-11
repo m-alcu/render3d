@@ -13,10 +13,13 @@ class Polygon
 public:
     std::vector<V> points;
     slib::vec3 rotatedFaceNormal;
-    Material* material;
+    Material* material = nullptr; // nullptr for depth-only (shadow) polygons
 
-    Polygon(std::vector<V> _points, slib::vec3 _fn, Material& _material) : points(std::move(_points)), rotatedFaceNormal(_fn), material(&_material) {};
-    Polygon(std::vector<V> _points, slib::vec3 _fn) : points(std::move(_points)), rotatedFaceNormal(_fn), material(nullptr) {};
+    Polygon() = default;
+    Polygon(std::vector<V> _points, slib::vec3 _fn, Material* _material = nullptr)
+        : points(std::move(_points)), rotatedFaceNormal(_fn), material(_material) {}
+    Polygon(std::vector<V> _points, slib::vec3 _fn, Material& _material)
+        : Polygon(std::move(_points), _fn, &_material) {}
 
     void drawWireframe(uint32_t color, uint32_t* pixels, int screenWidth, int screenHeight, ZBuffer* zBuffer) {
         const size_t n = points.size();

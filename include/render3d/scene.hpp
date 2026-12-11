@@ -35,6 +35,14 @@ typedef struct Screen {
   int32_t height;
 } Screen;
 
+// A light as seen by the pixel shaders during one frame: resolved once per
+// frame so shaders do not look components up per pixel.
+struct FrameLight {
+  Entity entity;
+  const Light* light;
+  const ShadowMap* shadowMap; // nullptr when the light casts no shadows
+};
+
 /**
  * @brief Holds everything needed to render one view: an ECS registry of
  *        entities, a camera, an optional background, the output pixel buffer
@@ -49,8 +57,8 @@ public:
   // --- Construction / Destruction ---
 
   Scene(const Screen &scr)
-      : screen(scr), zBuffer(std::make_shared<ZBuffer>(scr.width, scr.height)),
-        spaceMatrix(smath::identity()),
+      : screen(scr), spaceMatrix(smath::identity()),
+        zBuffer(std::make_shared<ZBuffer>(scr.width, scr.height)),
         pixels(scr.width * scr.height, 0),
         backg(scr.width * scr.height, 0) {
   }
@@ -73,13 +81,23 @@ public:
 
   virtual void update(float dt) {
     TransformSystem::updateAllOrbits(registry.transforms(), dt);
-    TransformSystem::updateAllRotations(registry.transforms());
+    TransformSystem::updateAllRotations(registry.transforms(), dt);
     TransformSystem::updateAllTransforms(registry.transforms());
     LightSystem::syncPositions(registry);
     ShadowSystem::ensureShadowMaps(registry.shadows(), registry.lights(), pcfRadius, useCubemapShadows, cubeShadowMaxSlopeBias);
     MeshSystem::updateAllBoundsIfDirty(registry.meshes());
 
     updateSceneBounds();
+  }
+
+  // Rebuilds frameLights from the registry. Called by Renderer each frame.
+  void collectFrameLights() {
+    frameLights.clear();
+    for (const auto& [entity, lightComp] : registry.lights()) {
+      const auto* sc = registry.shadows().get(entity);
+      frameLights.push_back({entity, &lightComp.light,
+                             sc ? sc->shadowMap.get() : nullptr});
+    }
   }
 
   // --- Entity management ---
@@ -137,6 +155,7 @@ public:
   std::shared_ptr<ZBuffer> zBuffer;
   std::vector<uint32_t> pixels;
   Stats stats;
+  std::vector<FrameLight> frameLights; // valid during Renderer::drawScene
 
   // --- Camera ---
 

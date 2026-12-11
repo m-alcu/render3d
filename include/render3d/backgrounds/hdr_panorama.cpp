@@ -18,21 +18,19 @@ void HdrPanorama::sampleEquirectangular(float dx, float dy, float dz,
     float u = 0.5f + std::atan2(nz, nx) / (2.0f * PI);
     float v = 0.5f - std::asin(std::clamp(ny, -1.0f, 1.0f)) / PI;
 
-    // Bilinear interpolation
-    float fx = u * (imgWidth - 1);
-    float fy = v * (imgHeight - 1);
+    // Bilinear interpolation on texel centres. Horizontally the panorama wraps
+    // (seamless at u = 0/1); vertically it clamps at the poles.
+    float fx = u * imgWidth - 0.5f;
+    float fy = std::clamp(v * imgHeight - 0.5f, 0.0f, static_cast<float>(imgHeight - 1));
 
-    int x0 = static_cast<int>(fx);
+    int x0 = static_cast<int>(std::floor(fx));
     int y0 = static_cast<int>(fy);
-    int x1 = std::min(x0 + 1, imgWidth - 1);
-    int y1 = std::min(y0 + 1, imgHeight - 1);
-
     float tx = fx - x0;
     float ty = fy - y0;
 
-    // Wrap x horizontally for seamless panorama
-    if (x0 < 0) x0 += imgWidth;
-    if (x1 >= imgWidth) x1 = 0;
+    x0 = ((x0 % imgWidth) + imgWidth) % imgWidth;
+    int x1 = (x0 + 1) % imgWidth;
+    int y1 = std::min(y0 + 1, imgHeight - 1);
 
     const float* p00 = &hdrData[(y0 * imgWidth + x0) * 3];
     const float* p10 = &hdrData[(y0 * imgWidth + x1) * 3];
@@ -82,7 +80,8 @@ void HdrPanorama::draw(uint32_t* pixels, uint16_t height, uint16_t width,
     float z_y = -sp;
     float z_z = cy * cp;
 
-    float tanFov = std::tan(camera.viewAngle * RAD);
+    // Same vertical half-angle as Camera::projectionMatrix (viewAngle is the full FOV).
+    float tanFov = std::tan(camera.viewAngle * RAD * 0.5f);
     float invW = 1.0f / static_cast<float>(width);
     float invH = 1.0f / static_cast<float>(height);
 
@@ -101,7 +100,7 @@ void HdrPanorama::draw(uint32_t* pixels, uint16_t height, uint16_t width,
             float r, g, b;
             sampleEquirectangular(worldX, worldY, worldZ, r, g, b);
 
-            // Reinhard tone mapping
+            // Exponential tone mapping
             r = 1.0f - std::exp(-r * exposure);
             g = 1.0f - std::exp(-g * exposure);
             b = 1.0f - std::exp(-b * exposure);

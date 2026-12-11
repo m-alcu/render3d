@@ -11,7 +11,9 @@ public:
    Slope() {}
    Slope(vertex from, vertex to, int num_steps)
    {
-       float inv_step = 1.f / num_steps;
+       // Horizontal edges (num_steps == 0) are never stepped: use a zero step
+       // instead of dividing by zero (inf would overflow the int coordinates).
+       float inv_step = num_steps > 0 ? 1.f / num_steps : 0.f;
        begin = from;                   // Begin here
        step = (to - from) * inv_step; // Stepsize = (end-begin) / num_steps
    }

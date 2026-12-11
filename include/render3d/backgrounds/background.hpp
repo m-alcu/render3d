@@ -43,7 +43,7 @@ class Background {
         // Extended draw with camera data (for camera-aware backgrounds like Skybox).
         // Default delegates to the basic draw().
         virtual void draw(uint32_t *pixels, uint16_t height, uint16_t width,
-                          const Camera& camera, float aspectRatio) {
+                          const Camera& /*camera*/, float /*aspectRatio*/) {
             draw(pixels, height, width);
         }
 

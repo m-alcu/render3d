@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -58,8 +59,8 @@ public:
         u = wrapUV(u);
         v = wrapUV(v);
 
-        int x = static_cast<int>(u * (w - 1));
-        int y = static_cast<int>(v * (h - 1));
+        int x = std::min(static_cast<int>(u * w), w - 1);
+        int y = std::min(static_cast<int>(v * h), h - 1);
 
         const RGBA8& px = pixels()[y * w + x];
 
@@ -71,7 +72,7 @@ public:
     // Sample texture with bilinear filtering at normalized coordinates (u, v) in [0, 1]
     // Returns RGB values in [0, 255] as floats for interpolation precision
     void sampleBilinear(float u, float v, float& r, float& g, float& b) const {
-        if (!isValid() || w < 2 || h < 2) {
+        if (!isValid()) {
             r = 255.0f; g = 0.0f; b = 255.0f; // Magenta for missing texture
             return;
         }
@@ -83,23 +84,27 @@ public:
         float xf = u * w - 0.5f;
         float yf = v * h - 0.5f;
 
-        // Clamp to keep (x+1, y+1) in-bounds
-        int x = std::clamp(static_cast<int>(xf), 0, w - 2);
-        int y = std::clamp(static_cast<int>(yf), 0, h - 2);
-
-        float fx = xf - x;
-        float fy = yf - y;
+        // floor (not truncation) keeps the weights in [0, 1); neighbours wrap
+        // around the edges, matching the repeat addressing of wrapUV.
+        int x0 = static_cast<int>(std::floor(xf));
+        int y0 = static_cast<int>(std::floor(yf));
+        float fx = xf - x0;
+        float fy = yf - y0;
+        if (x0 < 0) x0 += w;
+        if (y0 < 0) y0 += h;
+        int x1 = (x0 + 1 < w) ? x0 + 1 : 0;
+        int y1 = (y0 + 1 < h) ? y0 + 1 : 0;
 
         // Direct 2D indexing with RGBA8 pointer
         const RGBA8* px = pixels();
-        const RGBA8* rowT8 = px + y * w;
-        const RGBA8* rowB8 = px + (y + 1) * w;
+        const RGBA8* rowT8 = px + y0 * w;
+        const RGBA8* rowB8 = px + y1 * w;
 
         // Load 4 neighboring pixels
-        const RGBA8& p00 = rowT8[x];
-        const RGBA8& p10 = rowT8[x + 1];
-        const RGBA8& p01 = rowB8[x];
-        const RGBA8& p11 = rowB8[x + 1];
+        const RGBA8& p00 = rowT8[x0];
+        const RGBA8& p10 = rowT8[x1];
+        const RGBA8& p01 = rowB8[x0];
+        const RGBA8& p11 = rowB8[x1];
 
         // Direct byte access - no bit shifting needed
         float r00 = static_cast<float>(p00.r);

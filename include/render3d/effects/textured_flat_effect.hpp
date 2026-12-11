@@ -27,14 +27,15 @@ public:
       poly.material->map_Kd.sample(vRaster.texOverW.x * w, vRaster.texOverW.y * w, texColor.x, texColor.y, texColor.z);
       slib::vec3 worldPos = vRaster.worldOverW * w;
 
-      slib::vec3 color{0.0f, 0.0f, 0.0f};
-      for (const auto &[entity_, lightComp] : scene.lights()) {
-        const Light &light = lightComp.light;
+      // Ambient: the texture tinted by the material's ambient colour (0..255).
+      slib::vec3 color = texColor * poly.material->Ka * (1.0f / 255.0f);
+      for (const auto &fl : scene.frameLights) {
+        const Light &light = *fl.light;
         slib::vec3 luxDirection = light.getDirection(worldPos);
         float attenuation = light.getAttenuation(worldPos);
         float diff = std::max(0.0f, smath::dot(poly.rotatedFaceNormal, luxDirection));
         if (diff == 0.0f) continue;
-        float shadow = lighting::sampleShadow(scene, entity_, worldPos, diff, light.position);
+        float shadow = lighting::sampleShadow(scene, fl, worldPos, diff);
         if (shadow == 0.0f) continue;
         slib::vec3 lightColor = light.color * (light.intensity * attenuation * shadow);
         color += texColor * diff * lightColor;

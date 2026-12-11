@@ -8,6 +8,12 @@
 #include <vector>
 #include "texture.hpp"
 
+// Matrix conventions (both are used; keep them straight):
+//  - Model matrices (smath::translation/rotation/scale, TransformComponent::modelMatrix)
+//    are applied as column vectors:  world = modelMatrix * vec4(v, 1).
+//  - View/projection matrices (smath::lookAt/fpsview/perspective/ortho,
+//    Scene::spaceMatrix, shadow light-space matrices) are applied as row
+//    vectors:  clip = vec4(world, 1) * viewMatrix * projectionMatrix.
 namespace slib
 {
     struct vec2;

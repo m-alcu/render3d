@@ -26,12 +26,12 @@ public:
       slib::vec3 worldPos = vRaster.worldOverW / vRaster.oneOverW;
       slib::vec3 normal = smath::normalize(vRaster.normal);
       slib::vec3 color = poly.material->Ka;
-      for (const auto &[entity_, lightComp] : scene.lights()) {
-        const Light &light = lightComp.light;
+      for (const auto &fl : scene.frameLights) {
+        const Light &light = *fl.light;
         slib::vec3 luxDirection = light.getDirection(worldPos);
         float diff = std::max(0.0f, smath::dot(normal, luxDirection));
         if (diff == 0.0f) continue;
-        float shadow = lighting::sampleShadow(scene, entity_, worldPos, diff, light.position);
+        float shadow = lighting::sampleShadow(scene, fl, worldPos, diff);
         if (shadow == 0.0f) continue;
         float attenuation = light.getAttenuation(worldPos);
         slib::vec3 lightColor = light.color * (light.intensity * attenuation * shadow);

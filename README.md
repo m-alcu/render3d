@@ -66,8 +66,8 @@ cmake -S . -B build -DRENDER3D_BUILD_DOCS=ON && cmake --build build --target doc
 ```cmake
 include(FetchContent)
 FetchContent_Declare(render3d
-    GIT_REPOSITORY <render3d-repo-url>
-    GIT_TAG main)
+    GIT_REPOSITORY https://github.com/m-alcu/render3d.git
+    GIT_TAG master)
 FetchContent_MakeAvailable(render3d)
 
 target_link_libraries(your_app PRIVATE render3d::render3d)
@@ -115,6 +115,23 @@ entity based on its `RenderComponent::shading`.
 struct with the three nested shader types (use an existing one such as
 `PhongEffect` as a template), add a `Shading` enum value, and register a
 `Rasterizer<MyEffect>` in `Renderer`'s constructor.
+
+## Examples
+
+A ready-to-build version of the snippet below lives in
+[`examples/minimal`](examples/minimal). It renders a triangle and writes the
+frame to `minimal.ppm`.
+
+```bash
+# As part of this tree:
+cmake -S . -B build -DRENDER3D_BUILD_EXAMPLES=ON
+cmake --build build --target minimal
+./build/examples/minimal/minimal      # writes minimal.ppm
+
+# Standalone (the example fetches render3d itself):
+cmake -S examples/minimal -B build-example
+cmake --build build-example
+```
 
 ## Minimal embedding example
 

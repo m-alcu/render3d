@@ -5,8 +5,10 @@ project(render3d VERSION 0.1.0 LANGUAGES CXX
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(RENDER3D_BUILD_TESTS "Build render3d unit tests" OFF)
-option(RENDER3D_BUILD_DOCS  "Build Doxygen API documentation" OFF)
+option(RENDER3D_BUILD_TESTS    "Build render3d unit tests" OFF)
+option(RENDER3D_BUILD_DOCS     "Build Doxygen API documentation" OFF)
+option(RENDER3D_BUILD_EXAMPLES "Build example programs" OFF)
+option(RENDER3D_ENABLE_OPENMP  "Parallelize vertex processing with OpenMP" OFF)
 
 # ---------------------------------------------------------------------------
 # Library target
@@ -24,8 +26,24 @@ target_include_directories(render3d PUBLIC
 
 target_compile_features(render3d PUBLIC cxx_std_17)
 
-target_compile_options(render3d PRIVATE
-    $<$<CONFIG:Release>:-O3>)
+if(MSVC)
+    target_compile_options(render3d PRIVATE /W4)
+else()
+    target_compile_options(render3d PRIVATE -Wall -Wextra $<$<CONFIG:Release>:-O3>)
+endif()
+
+# The rasterizer is header-only, so OpenMP flags must reach consumers (PUBLIC).
+if(RENDER3D_ENABLE_OPENMP)
+    find_package(OpenMP REQUIRED)
+    target_link_libraries(render3d PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
+# ---------------------------------------------------------------------------
+# Examples
+# ---------------------------------------------------------------------------
+if(RENDER3D_BUILD_EXAMPLES)
+    add_subdirectory(examples/minimal)
+endif()
 
 # ---------------------------------------------------------------------------
 # Tests (Google Test via FetchContent)

@@ -41,8 +41,10 @@ namespace ShadowSystem {
 
         inline void buildDirectional(ShadowMap& map, const Light& light,
                                      const slib::vec3& sceneCenter, float sceneRadius) {
+            // `direction` is where the light travels; the light sits on the
+            // opposite side of the scene.
             slib::vec3 lightDir = smath::normalize(light.direction);
-            slib::vec3 lightPos = sceneCenter + lightDir * sceneRadius * 2.0f;
+            slib::vec3 lightPos = sceneCenter - lightDir * sceneRadius * 2.0f;
 
             slib::vec3 up = {0.0f, 1.0f, 0.0f};
             if (std::abs(smath::dot(lightDir, up)) > 0.99f) {
@@ -119,7 +121,7 @@ namespace ShadowSystem {
             }
         }
 
-        inline void buildSpot(ShadowMap& map, const Light& light, float sceneRadius) {
+        inline void buildSpot(ShadowMap& map, const Light& light) {
             slib::vec3 lightDir = smath::normalize(light.direction);
             slib::vec3 target = light.position + lightDir * light.radius;
 
@@ -155,7 +157,7 @@ namespace ShadowSystem {
             }
             break;
         case LightType::Spot:
-            detail::buildSpot(map, light, sceneRadius);
+            detail::buildSpot(map, light);
             break;
         }
     }

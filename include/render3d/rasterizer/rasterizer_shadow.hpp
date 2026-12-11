@@ -55,12 +55,16 @@ class ShadowRasterizer {
         int32_t screenHeight = 0;
         Effect effect;
         int faceIdx = 0;
+        Polygon<vertex> scratchPoly;       // material stays nullptr (depth only)
+        std::vector<vertex> clipScratch;
 
         void processWorld() {
             const int n = static_cast<int>(meshComponent->vertexData.size());
             worldPoints.resize(n);
 
+#ifdef _OPENMP
             #pragma omp parallel for if(n > 1000)
+#endif
             for (int i = 0; i < n; ++i) {
                 worldPoints[i] = effect.vs.world(meshComponent->vertexData[i], *transformComponent);
             }
@@ -71,7 +75,9 @@ class ShadowRasterizer {
             projectedPoints.resize(n);
             const ShadowMap& shadowMap = *shadowComponent->shadowMap;
 
+#ifdef _OPENMP
             #pragma omp parallel for if(n > 1000)
+#endif
             for (int i = 0; i < n; ++i) {
                 projectedPoints[i] = worldPoints[i];
                 effect.vs.project(projectedPoints[i], shadowMap, faceIdx);
@@ -84,16 +90,17 @@ class ShadowRasterizer {
                 vertex p1 = projectedPoints[faceDataEntry.face.vertexIndices[0]];
 
                 if (lightSource->light.isVisibleFromLight(p1.world, normal)) {
-                    Polygon<vertex> poly(collectPolyVerts(projectedPoints, faceDataEntry), normal);
-                    clipAndDraw(poly);
+                    scratchPoly.rotatedFaceNormal = normal;
+                    collectPolyVerts(projectedPoints, faceDataEntry, scratchPoly.points);
+                    clipAndDraw(scratchPoly);
                 }
             }
         }
 
         inline void clipAndDraw(Polygon<vertex>& poly) {
-            auto clippedPoly = ClipCullPolygon(poly);
-            if (!clippedPoly.points.empty()) {
-                drawPolygon(clippedPoly);
+            ClipPolygonInPlace(poly.points, clipScratch);
+            if (!poly.points.empty()) {
+                drawPolygon(poly);
             }
         }
 

@@ -1,8 +1,7 @@
 #pragma once
 
-#include <limits>
-#include <cassert>
 #include <algorithm>
+#include <vector>
 
 
 namespace render3d {
@@ -13,34 +12,23 @@ public:
 		:
 		width( width ),
 		height( height ),
-		pBuffer( new float[width*height] )
+		buffer( static_cast<size_t>(width) * height, 1.0f )
 	{}
-	ZBuffer( const ZBuffer& ) = delete;
-	ZBuffer& operator=( const ZBuffer& ) = delete;
-	~ZBuffer()
-	{
-		delete[] pBuffer;
-		pBuffer = nullptr;
-	}
 	void Clear()
 	{
-		std::fill_n(
-			pBuffer,
-			width * height,
-			1.0f // Maximum depth in normalized device coordinates (NDC)
-		);
+		// Maximum depth in normalized device coordinates (NDC)
+		std::fill( buffer.begin(), buffer.end(), 1.0f );
 	}
 	void Resize( int w,int h )
 	{
 		if( w == width && h == height ) return;
-		delete[] pBuffer;
 		width = w;
 		height = h;
-		pBuffer = new float[width * height];
+		buffer.assign( static_cast<size_t>(width) * height, 1.0f );
 	}
 	bool TestAndSet( int pos, float depth )
 	{
-		float& depthInBuffer = pBuffer[pos];
+		float& depthInBuffer = buffer[pos];
 		if( depth < depthInBuffer )
 		{
 			depthInBuffer = depth;
@@ -50,19 +38,18 @@ public:
 	}
 	void Set( int pos,float depth )
 	{
-		pBuffer[pos] = depth;
+		buffer[pos] = depth;
 	}
 	float Get( int pos ) const
 	{
-		return pBuffer[pos];
+		return buffer[pos];
 	}
+	int GetWidth() const { return width; }
+	int GetHeight() const { return height; }
 private:
 	int width;
 	int height;
-	float* pBuffer = nullptr;
-public:
-	int GetWidth() const { return width; }
-	int GetHeight() const { return height; }
+	std::vector<float> buffer;
 };
 
 }  // namespace render3d
